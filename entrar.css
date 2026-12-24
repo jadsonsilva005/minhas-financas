@@ -1,0 +1,8 @@
+@font-face{font-family:"Schibsted Grotesk";src:url("letra.woff2") format("woff2");font-weight:400 900;font-display:swap}
+#entrada{display:none}
+body.fora{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:#2a2560;padding:20px 16px;min-height:100%;height:auto}
+body.fora #entrada{display:block;width:min(420px,100%);background:var(--card);border-radius:22px;padding:28px 24px}
+body.fora>:not(#entrada){display:none}
+#entrada .marca{color:var(--ink);padding:0 0 6px;font-size:24px}#entrada form{margin-top:18px}
+#entrada .link{color:var(--pri);font-weight:600;min-height:44px;text-align:center;width:100%}
+#main{padding-top:max(18px,env(safe-area-inset-top,0px))}
