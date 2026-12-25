@@ -2,7 +2,8 @@
 const M = Motor, $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const COLS = ['contas', 'cartoes', 'categorias', 'lancs', 'fixos', 'limites', 'agenda'];
-const S = Object.fromEntries(COLS.map(c => [c, new Map()]));
+const S = Object.fromEntries(COLS.map(c => [c, new Map()])); S.config = new Map();
+const Vis = window.Visual, nomeDono = () => (S.config.get('perfil')?.nome || '').trim();
 const guarda = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 let db = null, baixar = null, pronto = false, aberto = null;
 // estado da tela (o que está escolhido agora)
@@ -53,7 +54,7 @@ async function gravar(ops, txt, comDesfazer) {
 const limpo = l => { const { id, prev, ...r } = l; return r; };
 
 // ---------- menu ----------
-const TELAS = [['inicio', 'Visão geral', 'squares-four'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['agenda', 'Agenda', 'calendar-blank'], ['relatorios', 'Relatórios', 'chart-bar'], ['limites', 'Limite de gastos', 'target'], 0, ['contas', 'Contas', 'bank'], ['cartoes', 'Cartões', 'credit-card'], ['categorias', 'Categorias', 'shapes'], ['tags', 'Tags', 'tag'], ['copia', 'Minha conta', 'user']];
+const TELAS = [['inicio', 'Visão geral', 'squares-four'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['agenda', 'Agenda', 'calendar-blank'], ['relatorios', 'Relatórios', 'chart-bar'], ['limites', 'Limite de gastos', 'target'], 0, ['contas', 'Contas', 'bank'], ['cartoes', 'Cartões', 'credit-card'], ['categorias', 'Categorias', 'shapes'], ['tags', 'Tags', 'tag'], ['copia', 'Minha conta', 'user'], ['ajustes', 'Configurações', 'gear']];
 let tela = 'inicio';
 const rota = () => { const h = location.hash.slice(1); return TELAS.some(t => t && t[0] === h) ? h : 'inicio'; };
 function menu() {
@@ -96,7 +97,7 @@ const V = {
     const ap = prox('d'), ar = prox('r');
     const top = M.porCategoria(M.todos(S, M.fimMes(ym)).filter(l => l.data.startsWith(ym)), 'd').slice(0, 5);
     const lims = [...S.limites].filter(([id]) => S.categorias.has(id));
-    return `${topo(new Date().getHours() < 12 ? 'Bom dia' : new Date().getHours() < 18 ? 'Boa tarde' : 'Boa noite', `<span class="mut">${nomeMes(ym)}</span>`)}
+    return `${topo((new Date().getHours() < 12 ? 'Bom dia' : new Date().getHours() < 18 ? 'Boa tarde' : 'Boa noite').replace(/$/, nomeDono() ? ', ' + esc(nomeDono()).replace(/\$/g, '$$$$') : ''), `<span class="acoesc"><span class="mut mesh">${nomeMes(ym)}</span><button type="button" class="ib" data-a="modorapido" aria-label="${Vis.escuro() ? 'Mudar para claro' : 'Mudar para escuro'}">${ico(Vis.escuro() ? 'sun' : 'moon')}</button><a class="ib" href="#ajustes" style="color:inherit" aria-label="Personalizar cores">${ico('palette')}</a></span>`)}
     <section class="resumo"><div class="geral"><p>Saldo geral</p><strong class="num">${din(M.soma(dentro.map(c => sd.get(c.id))))}</strong></div>
     <div><p>Receitas do mês</p><strong class="num">${din(r.rec)}</strong></div><div><p>Despesas do mês</p><strong class="num">${din(r.desp)}</strong></div>
     <button type="button" class="ib" data-a="ocultar" aria-pressed="${oculto}" aria-label="${oculto ? 'Mostrar' : 'Esconder'} valores">${ico(oculto ? 'eye-slash' : 'eye')}</button>
@@ -154,6 +155,15 @@ const V = {
   categorias() {
     const li = c => `<div class="li">${bCat(c)}<button type="button" class="t" data-a="fcat" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><small>${esc((c.subs || []).map(s => s.nome).join(', ') || 'Sem subcategorias')}</small></button>${ico('caret-right')}</div>`, cs = a => lista(S.categorias, a).filter(c => c.tipo === U.catTipo), ar = cs(true);
     return `${topo('Categorias', `<button type="button" class="b p" data-a="fcat">${ico('plus')}Nova categoria</button>`)}<section class="card">${abas2('catTipo', [['d', 'Despesas'], ['r', 'Receitas']])}${cs(false).map(li).join('') || vazio('Nenhuma categoria.')}</section>${ar.length ? `<section class="card"><h2>Arquivadas</h2>${ar.map(li).join('')}</section>` : ''}`;
+  },
+  ajustes() {
+    const v = Vis.atual, mini = x => `style="${Object.entries(Vis.vars(x)).map(([k, y]) => k + ':' + y).join(';')}"`, mostra = '<span class="mini" aria-hidden="true"><i></i><div><u></u><b></b><s></s></div></span>';
+    const card = (id, nome, x) => `<button type="button" class="tema" data-a="tema" data-id="${id}" aria-pressed="${v.tema === id}" ${mini(x)}>${mostra}<span>${v.tema === id ? '✓ ' : ''}${esc(nome)}</span></button>`;
+    const cp = /^#[0-9a-f]{6}$/i.test(v.cor || '') ? v.cor : '#2f55c8', cb = /^#[0-9a-f]{6}$/i.test(v.botao || '') ? v.botao : '#ff7a59';
+    return `${topo('Configurações')}<section class="card"><h2>Seu nome</h2><form data-s="nome" class="par" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Como quer ser chamado<input id="p-nome" name="nome" maxlength="30" autocomplete="given-name" value="${esc(nomeDono())}"></label><button class="b p">Salvar</button></form></section>
+    <section class="card"><h2>Claro ou escuro</h2><div class="abas" style="margin:0">${[['claro', 'Claro', 'sun'], ['escuro', 'Escuro', 'moon'], ['auto', 'Automático', 'circle-half']].map(m => `<button type="button" data-a="modo" data-v="${m[0]}" aria-pressed="${v.modo === m[0]}">${m[1]}</button>`).join('')}</div><p class="mut peq" style="margin-top:8px">No automático, o app segue o seu aparelho.</p></section>
+    <section class="card"><h2>Temas</h2><div class="temas">${Object.entries(Vis.TEMAS).map(([id, t]) => card(id, t.nome, { tema: id })).join('')}</div><p class="mut peq" style="margin-top:10px">Os temas “Preto” ficam com o fundo todo preto no modo escuro.</p></section>
+    <section class="card"><h2>Monte o seu</h2><div class="par" style="align-items:end"><label>Cor principal<input type="color" id="v-cor" data-vis="cor" value="${cp}" style="width:100%"></label><label>Cor dos botões<input type="color" id="v-botao" data-vis="botao" value="${cb}" style="width:100%"></label></div><label class="chk"><input type="checkbox" id="v-preto" data-vis="preto" ${v.preto ? 'checked' : ''}>Fundo preto no modo escuro</label><div class="temas">${card('meu', 'Meu tema', { ...v, tema: 'meu' })}</div></section>`;
   },
   tags() {
     const ts = todasTags();
@@ -248,7 +258,7 @@ function abrir(nome, arg, vals) { aberto = { nome, arg }; dlg.innerHTML = J[nome
 const fechar = () => { aberto = null; dlg.close(); };
 dlg.addEventListener('close', () => { aberto = null; dlg.innerHTML = ''; });
 dlg.addEventListener('click', e => { if (e.target === dlg) fechar(); });
-const ler = () => { const f = dlg.querySelector('form'); if (!f) return null; const o = {}; for (const e of f.elements) if (e.name && !(e.type === 'radio' && !e.checked)) o[e.name] = e.type === 'checkbox' ? e.checked : e.value; return o; };
+const ler = (f = dlg.querySelector('form')) => { if (!f) return null; const o = {}; for (const e of f.elements) if (e.name && !(e.type === 'radio' && !e.checked)) o[e.name] = e.type === 'checkbox' ? e.checked : e.value; return o; };
 const repor = v => { for (const e of dlg.querySelector('form')?.elements || []) if (e.name in v) e.type === 'checkbox' ? e.checked = v[e.name] : e.type === 'radio' ? e.checked = e.value === v[e.name] : e.value = v[e.name]; };
 const cent = t => { const n = +String(t).replace(/\D/g, '') || 0; return String(t).trim().startsWith('-') ? -n : n; };
 const campoV = (n, v, neg, id = 'd-' + n) => `<input id="${id}" name="${n}" data-din="${neg ? 'neg' : ''}" inputmode="${neg ? 'text' : 'numeric'}" autocomplete="off" value="${num(v || 0)}">`;
@@ -316,6 +326,7 @@ const cortaFixo = (fx, k) => [...S.lancs].filter(([i, l]) => l.fx === fx && l.k 
 
 function contaMaisUsada() { const n = {}; for (const l of S.lancs.values()) if (l.conta && S.contas.get(l.conta) && !S.contas.get(l.conta).arq) n[l.conta] = (n[l.conta] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || lista(S.contas, false)[0]?.id; }
 const SALVA = {
+  async nome(v) { await gravar([['config', 'perfil', { nome: v.nome.trim() }]], 'Nome salvo'); },
   async lanc(v, a, t, mais) {
     const valor = Math.abs(cent(v.valor)); if (!valor) return erro('Coloque o valor.');
     if (!v.data) return erro('Escolha a data.');
@@ -383,6 +394,8 @@ const A = {
   mes(d) { U.ym = M.addMes(U.ym, +d.n); desenhar(); }, mesfat(d) { U.fat = M.addMes(U.fat || M.faturaDe(S.cartoes.get(U.cartao), M.hoje()), +d.n); desenhar(); },
   escolhemes: d => abrir('mesano', { k: d.k, m: d.m, ano: d.m.slice(0, 4) }), ano(d) { const a = aberto.arg; abrir('mesano', { ...a, ano: +a.ano + +d.n }); },
   vaimes(d) { if (aberto.arg.k === 'mesfat') U.fat = d.m; else U.ym = d.m; fechar(); desenhar(); },
+  async guardaVisual(v) { Vis.aplicar(v); desenhar(); const { modo, tema, cor, botao, preto } = Vis.atual; await gravar([['config', 'aparencia', { modo, tema, ...(cor ? { cor } : {}), ...(botao ? { botao } : {}), preto: !!preto }]]); },
+  modo: d => A.guardaVisual({ modo: d.v }), modorapido: () => A.guardaVisual({ modo: Vis.escuro() ? 'claro' : 'escuro' }), tema: d => A.guardaVisual({ tema: d.id }),
   ocultar() { oculto = !oculto; guarda.set('oculto', oculto ? '1' : '0'); desenhar(); },
   aba(d) { U[d.k] = d.v; desenhar(); }, dia(d) { U.dia = d.d; desenhar(); },
   verconta(d) { if (dlg.open) fechar(); zeraF({ origem: 'c:' + d.id }); ir('lancamentos'); },
@@ -407,7 +420,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, bs = f.querySelectorAll('.bots button'); erro('');
   if (f.dataset.ocupado) return; f.dataset.ocupado = 1; bs.forEach(b => b.disabled = true);
-  try { await SALVA[f.dataset.s](ler(), aberto?.arg || {}, f.dataset.t, e.submitter?.value === 'mais'); } finally { delete f.dataset.ocupado; bs.forEach(b => b.disabled = false); }
+  try { await SALVA[f.dataset.s](ler(f), aberto?.arg || {}, f.dataset.t, e.submitter?.value === 'mais'); } finally { delete f.dataset.ocupado; bs.forEach(b => b.disabled = false); }
 });
 document.addEventListener('input', e => {
   const t = e.target;
@@ -415,6 +428,8 @@ document.addEventListener('input', e => {
   if (t.dataset.f) { U.f[t.dataset.f] = t.value; clearTimeout(busca); busca = setTimeout(() => { const x = $('#lista'); if (x) x.innerHTML = listaLanc(); }, t.type === 'search' ? 180 : 0); }
   if (t.dataset.u) { U[t.dataset.u] = t.value; desenhar(); }
 });
+document.addEventListener('input', e => { const t = e.target; if (t.dataset?.vis && t.type === 'color') { Vis.aplicar({ tema: 'meu', cor: document.querySelector('#v-cor').value, botao: document.querySelector('#v-botao').value }); } });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset?.vis) A.guardaVisual({ tema: 'meu', cor: document.querySelector('#v-cor').value, botao: document.querySelector('#v-botao').value, preto: document.querySelector('#v-preto').checked }); });
 document.addEventListener('focusin', e => { const t = e.target; if (t.dataset?.din !== undefined) { const v = t.value; t.select(); setTimeout(() => { if (t.value === v && document.activeElement === t) t.select(); }); } });
 dlg.addEventListener('change', e => { if (['origem', 'data', 'rep'].includes(e.target.name)) { if (e.target.name !== 'rep') { const s = dlg.querySelector('[name=fat]'); if (s) s.dataset.atual = ''; } ajustar(); } else if (e.target.name === 'fat') e.target.dataset.atual = e.target.value; });
 let arquivo = null, busca = 0;
@@ -432,6 +447,7 @@ async function iniciar(d) {
   db = await window.claude?.use?.('db');
   if (!db) { clearTimeout(relogio); return falha('Entre de novo para abrir suas finanças.'); }
   window.claude.use('downloads').then(x => { baixar = x; if (tela === 'copia') redesenhar(); });
+  db.collection('config').onSnapshot(s => { S.config = new Map(s.docs.map(x => [x.id, x.data()])); const a = S.config.get('aparencia'); if (a && !(document.activeElement?.dataset?.vis && document.activeElement.type === 'color')) Vis.aplicar(a); redesenhar(); }, () => {});
   const falta = new Set(COLS);
   for (const c of COLS) db.collection(c).onSnapshot(s => {
     S[c] = new Map(s.docs.map(x => [x.id, x.data()])); S.v = (S.v || 0) + 1;
