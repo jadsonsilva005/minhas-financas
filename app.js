@@ -7,7 +7,7 @@ const Vis = window.Visual, nomeDono = () => (S.config.get('perfil')?.nome || '')
 const guarda = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 let db = null, baixar = null, pronto = false, aberto = null;
 // estado da tela (o que está escolhido agora)
-let U = { ym: M.hoje().slice(0, 7), dia: M.hoje(), f: { origem: '', tipo: '', cat: '', tag: '', busca: '', per: '' }, per: 'mes', rel: 'categorias', relTipo: 'd', es: 'mes', relConta: '', catTipo: 'd', cartao: '', fat: '' };
+let U = { ym: M.hoje().slice(0, 7), dia: M.hoje(), f: { origem: '', tipo: '', cat: '', tag: '', busca: '', per: '' }, per: 'mes', graf: 'rosca', rel: 'categorias', relTipo: 'd', evCat: null, es: 'mes', relConta: '', catTipo: 'd', cartao: '', fat: '' };
 let oculto = guarda.get('oculto') === '1';
 
 // ---------- formatos ----------
@@ -137,7 +137,7 @@ const V = {
   },
   relatorios() {
     const abas = [['categorias', 'Categorias'], ['es', 'Entradas e saídas'], ['contas', 'Contas'], ['tags', 'Tags']];
-    return `${topo('Relatórios', seletorMes(U.ym))}<div class="abas" style="background:var(--card)">${abas.map(a => `<button type="button" data-a="aba" data-k="rel" data-v="${a[0]}" aria-pressed="${U.rel === a[0]}" style="${U.rel === a[0] ? 'background:var(--soft)' : ''}">${a[1]}</button>`).join('')}</div><section class="card">${R[U.rel]()}</section>`;
+    return `${topo('Relatórios', seletorMes(U.ym))}<div class="abas" style="background:var(--card)">${abas.map(a => `<button type="button" data-a="aba" data-k="rel" data-v="${a[0]}" aria-pressed="${U.rel === a[0]}" style="${U.rel === a[0] ? 'background:var(--soft)' : ''}">${a[1]}</button>`).join('')}</div><section class="card"><div class="cab ferr">${U.rel === 'categorias' ? `<div class="abas grafs"><button type="button" data-a="aba" data-k="graf" data-v="rosca" aria-pressed="${U.graf === 'rosca'}" aria-label="Ver em rosca">${ico('chart-donut')}</button><button type="button" data-a="aba" data-k="graf" data-v="linha" aria-pressed="${U.graf === 'linha'}" aria-label="Ver evolução mês a mês">${ico('chart-line')}</button></div>` : '<span></span>'}<span class="acoesc"><button type="button" class="b" data-a="saida" data-k="print">${ico('printer')}Imprimir</button><button type="button" class="b" data-a="saida" data-k="pdf">${ico('file-pdf')}PDF</button></span></div>${R[U.rel]()}</section>`;
   },
   limites() {
     const cs = lista(S.categorias, false).filter(c => c.tipo === 'd');
@@ -210,8 +210,87 @@ function telaFatura() {
   <section class="card" style="margin-top:16px"><div class="cab"><div><p class="mut">Total da fatura <span class="et">${st}</span></p><strong class="num" style="font-size:32px">${din(f.total)}</strong><p class="mut peq">Fecha em ${dma(fe)} · vence em ${dma(ve)}</p>${f.pago ? `<p class="peq">Pago ${din(f.pago)}${falta > 0 ? ` · falta ${din(falta)}` : ''}</p>` : ''}</div></div><div class="bots">${falta > 0 ? `<button type="button" class="b p" data-a="pagarfat">Pagar fatura</button>` : ''}<button type="button" class="b" data-a="novocartao">${ico('plus')}Compra no cartão</button></div></section>
   <section class="card"><h2>Compras</h2>${f.itens.map(l => linhaLanc(l, true)).join('') || vazio('Nenhuma compra nesta fatura.')}</section>${f.pags.length ? `<section class="card"><h2>Pagamentos</h2>${f.pags.map(l => linhaLanc(l, true)).join('')}</section>` : ''}`;
 }
+// meses mostrados na evolução, conforme o período escolhido
+function mesesEv() {
+  const hm = M.hoje().slice(0, 7), r = [];
+  let a, b;
+  if (U.per === 'ano') { a = U.ym.slice(0, 4) + '-01'; b = U.ym.slice(0, 4) + '-12'; }
+  else if (U.per === 'tudo') { b = hm; a = b; for (const l of S.lancs.values()) if (!l.excl && l.data?.slice(0, 7) < a) a = l.data.slice(0, 7); }
+  else { b = U.ym; a = M.addMes(b, -11); }
+  for (let m = a; m <= b; m = M.addMes(m, 1)) r.push(m);
+  return r;
+}
+function dadosEv(tipo) {
+  const ms = mesesEv(), pos = new Map(ms.map((m, i) => [m, i])), cs = new Map();
+  for (const l of M.todos(S, M.fimMes(ms.at(-1)))) { const i = pos.get(l.data.slice(0, 7)); if (l.tipo !== tipo || i === undefined) continue; const c = cs.get(l.cat) || cs.set(l.cat, { v: ms.map(() => 0), t: 0 }).get(l.cat); c.v[i] += l.valor; c.t += l.valor; }
+  return { ms, cs: [...cs].sort((a, b) => b[1].t - a[1].t) };
+}
+const mesCurto = m => MES[+m.slice(5) - 1].slice(0, 3) + '/' + m.slice(2, 4);
+function evolucao() {
+  const { ms, cs } = dadosEv(U.relTipo);
+  if (!cs.length) return vazio('Nada neste período.');
+  const mx = Math.max(1, ...cs.flatMap(c => c[1].v)), x = i => ms.length > 1 ? i / (ms.length - 1) * 600 : 300, y = v => 194 - v / mx * 184, foco = cs.some(c => (c[0] || '') === U.evCat) ? U.evCat : null;
+  const ordem = [...cs].reverse().sort((a, b) => ((a[0] || '') === foco) - ((b[0] || '') === foco));
+  return `<p class="mut peq" style="display:flex;justify-content:space-between"><span>Mais alto: ${din(mx)}</span><span>${foco !== null ? esc(S.categorias.get(foco)?.nome || 'Sem categoria') : 'Toque numa categoria para destacar'}</span></p>
+  <svg class="linha" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Evolução por categoria"><path d="M0 194H600" stroke="var(--line)" vector-effect="non-scaling-stroke"/>${ordem.map(([id, c]) => `<polyline points="${c.v.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}" fill="none" stroke="${cor(S.categorias.get(id)?.cor)}" stroke-width="${(id || '') === foco ? 4 : 2.2}" opacity="${foco === null || (id || '') === foco ? 1 : .15}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+  <p class="mut peq" style="display:flex;justify-content:space-between"><span>${mesCurto(ms[0])}</span><span>${mesCurto(ms[ms.length >> 1])}</span><span>${mesCurto(ms.at(-1))}</span></p>
+  <div class="rolar"><table class="ev"><thead><tr><th>Categoria</th>${ms.map(m => `<th>${mesCurto(m)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${cs.map(([id, c]) => `<tr class="${(id || '') === foco ? 'on' : ''}"><th><button type="button" data-a="evcat" data-id="${esc(id || '')}" aria-pressed="${(id || '') === foco}"><i style="background:${cor(S.categorias.get(id)?.cor)}"></i>${esc(S.categorias.get(id)?.nome || 'Sem categoria')}</button></th>${c.v.map(v => `<td class="${v ? '' : 'mut'}">${cur(v)}</td>`).join('')}<td><b>${cur(c.t)}</b></td></tr>`).join('')}<tr><th>Total</th>${ms.map((m, i) => `<td><b>${cur(M.soma(cs.map(c => c[1].v[i])))}</b></td>`).join('')}<td><b>${cur(M.soma(cs.map(c => c[1].t)))}</b></td></tr></tbody></table></div>`;
+}
+
+// ---------- imprimir e PDF ----------
+const nomeC = id => S.categorias.get(id)?.nome || 'Sem categoria', corC = id => cor(S.categorias.get(id)?.cor), ondeL = l => l.cartao ? 'Cartão ' + (S.cartoes.get(l.cartao)?.nome || '?') : l.tipo === 't' ? `${S.contas.get(l.conta)?.nome || '?'} → ${S.contas.get(l.destino)?.nome || '?'}` : S.contas.get(l.conta)?.nome || '?';
+const real = c => num(c), subL = l => (S.categorias.get(l.cat)?.subs || []).find(s => s.id === l.sub)?.nome || '';
+function documento(det) {
+  const ym = U.ym, hm = M.hoje().slice(0, 7), T = { d: 'Despesas', r: 'Receitas' }, partes = [], r = { nome: nomeDono(), partes, periodo: nomeMes(ym) };
+  const LC = ['Data', 'Descrição', 'Subcategoria', 'Conta ou cartão', 'Valor'], LG = ['Data', 'Descrição', 'Categoria', 'Conta ou cartão', 'Valor'], larg = { 0: 20, 2: 38, 3: 40, 4: 26 };
+  if (U.rel === 'categorias') {
+    const ev = U.graf === 'linha', ms = ev ? mesesEv() : null, pre = U.per === 'tudo' ? '' : U.per === 'ano' ? ym.slice(0, 4) : ym;
+    const dentro = l => ev ? l.data.slice(0, 7) >= ms[0] && l.data.slice(0, 7) <= ms.at(-1) : l.data.startsWith(pre), fim = ev ? M.fimMes(ms.at(-1)) : U.per === 'ano' ? pre + '-12-31' : M.fimMes(U.per === 'tudo' ? hm : ym), ls = M.todos(S, fim).filter(dentro);
+    r.titulo = ev ? 'Evolução por categoria' : 'Relatório por categoria';
+    r.periodo = ev ? `${nomeMes(ms[0])} a ${nomeMes(ms.at(-1))}` : U.per === 'ano' ? 'Ano de ' + pre : U.per === 'tudo' ? (ls.length ? `${dma(ls[0].data)} a ${dma(ls.at(-1).data)}` : 'Todo o histórico') : nomeMes(ym);
+    if (!ev) r.roscas = [];
+    for (const t of 'dr') {
+      const cs = M.porCategoria(ls, t), tot = M.soma(cs.map(c => c[1].v)); if (!cs.length) continue;
+      if (ev) {
+        const e = dadosEv(t), G = 11; r.deitado = true;
+        for (let i = 0; i < e.cs.length; i += G) { const g = e.cs.slice(i, i + G), ult = i + G >= e.cs.length; partes.push({ h: T[t] + (i ? ' (continuação)' : ''), miudo: true, col: ['Mês', ...g.map(c => nomeC(c[0])), ...(ult ? ['Total'] : [])], num: [...g.map((_, k) => k + 1), ...(ult ? [g.length + 1] : [])], lin: e.ms.map((m, k) => [mesCurto(m), ...g.map(c => real(c[1].v[k])), ...(ult ? [real(M.soma(e.cs.map(c => c[1].v[k])))] : [])]), pe: ['Total', ...g.map(c => real(c[1].t)), ...(ult ? [real(tot)] : [])] }); }
+      } else {
+        r.roscas.push({ nome: `${T[t]}: R$ ${real(tot)}`, itens: cs.map(([id, x]) => ({ cor: corC(id), v: x.v })) });
+        partes.push({ h: T[t], col: ['Categoria', 'Valor (R$)', '%'], num: [1, 2], larg: { 1: 36, 2: 22 }, cores: cs.map(c => corC(c[0])), lin: cs.map(([id, x]) => [nomeC(id), real(x.v), pct(x.v, tot).toFixed(1).replace('.', ',') + '%']), pe: ['Total', real(tot), '100%'] });
+      }
+    }
+    if (det) for (const t of 'dr') for (const [id, x] of M.porCategoria(ls, t)) partes.push({ h: `${T[t].slice(0, -1)} · ${nomeC(id)}`, cor: corC(id), col: LC, num: [4], larg, lin: ls.filter(l => l.tipo === t && l.cat === id).map(l => [dma(l.data), l.desc + (l.parc ? ` (${l.parc})` : ''), subL(l), ondeL(l), real(l.valor)]), pe: ['Total', '', '', '', real(x.v)] });
+  } else if (U.rel === 'es') {
+    const ln = linhasEs(); r.titulo = 'Entradas e saídas';
+    let a = ym + '-01', b = M.fimMes(ym);
+    if (U.es === 'mes') { a = M.addMes(ym, -11) + '-01'; r.periodo = `${nomeMes(M.addMes(ym, -11))} a ${nomeMes(ym)}`; } else if (U.es === 'ano') { a = '0000'; b = hm.slice(0, 4) + '-12-31'; r.periodo = ln.length ? `${ln[0][0]} a ${ln.at(-1)[0]}` : ''; }
+    const s = i => M.soma(ln.map(l => l[i]));
+    partes.push({ col: ['Período', 'Entradas (R$)', 'Saídas (R$)', 'Resultado (R$)'], num: [1, 2, 3], larg: { 1: 36, 2: 36, 3: 38 }, lin: ln.map(l => [l[0], real(l[1]), real(l[2]), real(l[1] - l[2])]), pe: ['Total', real(s(1)), real(s(2)), real(s(1) - s(2))] });
+    if (det) { const ls = M.todos(S, b).filter(l => l.data >= a); for (const t of 'rd') { const q = ls.filter(l => l.tipo === t); if (q.length) partes.push({ h: t === 'r' ? 'Entradas' : 'Saídas', col: LG, num: [4], larg, lin: q.map(l => [dma(l.data), l.desc + (l.parc ? ` (${l.parc})` : ''), nomeC(l.cat), ondeL(l), real(l.valor)]), pe: ['Total', '', '', '', real(M.soma(q.map(l => l.valor)))] }); } }
+  } else if (U.rel === 'contas') {
+    const id = U.relConta, ini = M.saldoConta(S, id, M.addDias(ym + '-01', -1)), ls = M.todos(S, M.fimMes(ym)).filter(l => l.pago && l.data.startsWith(ym) && M.efeito(l, id)), ef = ls.map(l => M.efeito(l, id)), en = M.soma(ef.filter(v => v > 0)), sa = M.soma(ef.filter(v => v < 0));
+    r.titulo = 'Conta ' + (S.contas.get(id)?.nome || '');
+    partes.push({ col: ['Resumo', 'Valor (R$)'], num: [1], larg: { 1: 40 }, lin: [['Saldo no começo do mês', real(ini)], ['Entradas', real(en)], ['Saídas', real(sa)]], pe: ['Saldo no fim do mês', real(ini + en + sa)] });
+    if (det) { let s = ini; partes.push({ h: 'Movimentações', col: ['Data', 'Descrição', 'Categoria', 'Valor', 'Saldo'], num: [3, 4], larg: { 0: 20, 2: 42, 3: 27, 4: 28 }, lin: ls.map((l, i) => { s += ef[i]; return [dma(l.data), l.tipo === 'f' ? 'Fatura ' + (S.cartoes.get(l.cartao)?.nome || '') : l.desc, l.tipo === 't' ? ondeL(l) : 'dr'.includes(l.tipo) ? nomeC(l.cat) : '', real(ef[i]), real(s)]; }) }); }
+  } else {
+    r.titulo = 'Relatório por tag'; const ls = M.todos(S, M.fimMes(ym)).filter(l => l.data.startsWith(ym) && 'dr'.includes(l.tipo) && l.tags?.length), ts = [...new Set(ls.flatMap(l => l.tags))].sort((a, b) => a.localeCompare(b, 'pt')), sg = l => l.tipo === 'r' ? l.valor : -l.valor;
+    if (ts.length) partes.push({ col: ['Tag', 'Valor (R$)'], num: [1], larg: { 1: 40 }, lin: ts.map(t => ['#' + t, real(M.soma(ls.filter(l => l.tags.includes(t)).map(sg)))]) });
+    if (det) for (const t of ts) partes.push({ h: '#' + t, col: LG, num: [4], larg, lin: ls.filter(l => l.tags.includes(t)).map(l => [dma(l.data), l.desc, nomeC(l.cat), ondeL(l), real(sg(l))]) });
+  }
+  return r;
+}
+const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+let pdfPronto = null;
+function linhasEs() {
+    const ln = [], ls = M.todos(S, M.fimMes(U.ym)), ym = U.ym;
+    if (U.es === 'mes') for (let i = 11; i >= 0; i--) { const m = M.addMes(ym, -i), r = M.resumo(S, m, ls); if (r.rec || r.desp) ln.push([MES[+m.slice(5) - 1].slice(0, 3) + '/' + m.slice(2, 4), r.rec, r.desp]); }
+    else if (U.es === 'ano') { const anos = new Map(); for (const l of M.todos(S, M.hoje().slice(0, 4) + '-12-31')) if ('dr'.includes(l.tipo)) { const a = l.data.slice(0, 4), x = anos.get(a) || [0, 0]; x[l.tipo === 'd' ? 1 : 0] += l.valor; anos.set(a, x); } for (const [a, x] of [...anos].sort()) ln.push([a, ...x]); }
+    else for (let d = ym + '-01'; d.startsWith(ym);) { const f0 = M.addDias(d, 6 - semana(d)), f = f0 > M.fimMes(ym) ? M.fimMes(ym) : f0, s = t => M.soma(ls.filter(l => l.tipo === t && l.data >= d && l.data <= f).map(l => l.valor)); ln.push([`${d.slice(8)} a ${f.slice(8)}`, s('r'), s('d')]); d = M.addDias(f, 1); }
+    return ln;
+}
 const R = {
   categorias() {
+    if (U.graf === 'linha') return abas2('relTipo', [['d', 'Despesas'], ['r', 'Receitas']]) + abas2('per', [['mes', '12 meses'], ['ano', 'Ano ' + U.ym.slice(0, 4)], ['tudo', 'Tudo']]) + evolucao();
     const pre = U.per === 'tudo' ? '' : U.per === 'ano' ? U.ym.slice(0, 4) : U.ym, hm = M.hoje().slice(0, 7), ls = M.todos(S, U.per === 'ano' ? pre + '-12-31' : M.fimMes(U.per === 'tudo' ? hm : U.ym)).filter(l => l.data.startsWith(pre)), cs = M.porCategoria(ls, U.relTipo), t = M.soma(cs.map(c => c[1].v));
     let a = 0; const C = 2 * Math.PI * 40;
     const arcos = cs.filter(c => c[1].v > 0).map(([id, x]) => { const p = x.v / t * C, s = `<circle cx="50" cy="50" r="40" fill="none" stroke="${cor(S.categorias.get(id)?.cor)}" stroke-width="16" stroke-dasharray="${Math.max(p - .8, .4)} ${C}" stroke-dashoffset="${-a}" transform="rotate(-90 50 50)"><title>${esc(S.categorias.get(id)?.nome || 'Sem categoria')}: ${din(x.v)}</title></circle>`; a += p; return s; }).join('');
@@ -219,10 +298,7 @@ const R = {
     return abas2('relTipo', [['d', 'Despesas'], ['r', 'Receitas']]) + abas2('per', [['mes', 'Este mês'], ['ano', 'Ano ' + U.ym.slice(0, 4)], ['tudo', 'Tudo']]) + (cs.length ? `<div class="rel"><div>${cs.map(([id, x]) => barraCat(id, x.v, t, subs(id, x))).join('')}<div class="li"><b class="t">Total</b><b class="v num">${din(t)}</b></div></div><svg class="rosca" viewBox="0 0 100 100" role="img" aria-label="Divisão por categoria">${arcos}<text x="50" y="47" text-anchor="middle" font-size="6">Total</text><text x="50" y="57" text-anchor="middle" font-size="8" font-weight="700">${din(t)}</text></svg></div><p class="mut peq" style="margin-top:12px">As compras no cartão contam na data da compra.</p>` : vazio('Nada neste período.'));
   },
   es() {
-    const ln = [], ls = M.todos(S, M.fimMes(U.ym)), ym = U.ym;
-    if (U.es === 'mes') for (let i = 11; i >= 0; i--) { const m = M.addMes(ym, -i), r = M.resumo(S, m, ls); if (r.rec || r.desp) ln.push([MES[+m.slice(5) - 1].slice(0, 3) + '/' + m.slice(2, 4), r.rec, r.desp]); }
-    else if (U.es === 'ano') { const anos = new Map(); for (const l of M.todos(S, M.hoje().slice(0, 4) + '-12-31')) if ('dr'.includes(l.tipo)) { const a = l.data.slice(0, 4), x = anos.get(a) || [0, 0]; x[l.tipo === 'd' ? 1 : 0] += l.valor; anos.set(a, x); } for (const [a, x] of [...anos].sort()) ln.push([a, ...x]); }
-    else for (let d = ym + '-01'; d.startsWith(ym);) { const f0 = M.addDias(d, 6 - semana(d)), f = f0 > M.fimMes(ym) ? M.fimMes(ym) : f0, s = t => M.soma(ls.filter(l => l.tipo === t && l.data >= d && l.data <= f).map(l => l.valor)); ln.push([`${d.slice(8)} a ${f.slice(8)}`, s('r'), s('d')]); d = M.addDias(f, 1); }
+    const ln = linhasEs();
     const mx = Math.max(1, ...ln.flatMap(l => [l[1], l[2]]));
     return abas2('es', [['mes', 'Por mês'], ['ano', 'Por ano'], ['semana', 'Por semana']]) + (ln.length ? `<p class="mut peq"><span class="r">Entradas</span> em cima, <span class="d">saídas</span> embaixo. À direita, o que sobrou.</p>` + ln.map(([n, r, d]) => `<div class="es"><b>${n}</b><div><div class="num peq">${din(r)}</div><div class="barra" style="--c:var(--rec)"><i style="width:${pct(r, mx)}%"></i></div><div class="barra" style="--c:var(--desp)"><i style="width:${pct(d, mx)}%"></i></div><div class="num peq">${din(d)}</div></div><b class="num ${r - d < 0 ? 'd' : 'r'}" style="text-align:end">${din(r - d)}</b></div>`).join('') : vazio('Nada para mostrar.'));
   },
@@ -310,6 +386,8 @@ const J = {
     const c = S.agenda.get(a.id);
     return `${cabecalho(c ? 'Editar compromisso' : 'Novo compromisso')}<form data-s="agenda"><label>O que é<input id="d-titulo" name="titulo" required maxlength="80" value="${esc(c?.titulo || '')}"></label><div class="par"><label>Data<input id="d-data" type="date" required name="data" value="${c?.data || U.dia}"></label><label>Hora<input id="d-hora" type="time" name="hora" value="${esc(c?.hora || '')}"></label></div><label>Observação<input id="d-obs" name="obs" maxlength="300" value="${esc(c?.obs || '')}"></label><div class="bots"><button class="b p">Salvar</button>${c ? `<button type="button" class="b x" data-a="excluiragenda" data-id="${esc(a.id)}">${ico('trash')}Excluir</button>` : ''}</div></form>`;
   },
+  saida: a => { const cat = U.rel === 'categorias', n = { categorias: 'categorias', es: 'períodos', contas: 'resumo', tags: 'tags' }[U.rel], p = a.k === 'pdf'; return `${cabecalho(p ? 'Baixar em PDF' : 'Imprimir')}<div style="display:grid;gap:10px"><button type="button" class="b esc" data-a="gerar" data-k="${a.k}" data-v="det"><span><b>${p ? 'PDF detalhado' : 'Imprimir detalhado'}</b><small>${cat ? 'Categorias' : n[0].toUpperCase() + n.slice(1)} e lançamentos</small></span></button><button type="button" class="b esc" data-a="gerar" data-k="${a.k}" data-v="sin"><span><b>${p ? 'PDF resumido' : 'Imprimir resumido'}</b><small>Apenas ${n}</small></span></button></div><p class="erro" role="alert" style="margin-top:10px"></p>`; },
+  pdfpronto: () => `${cabecalho('Relatório pronto')}<p class="mut" style="margin-bottom:14px">No menu que abrir, escolha Salvar em Arquivos, Imprimir ou mande para alguém.</p><button type="button" class="b p larg" data-a="compartilhar">${ico('share-network')}Abrir opções</button>`,
   confirma: a => `${cabecalho(esc(a.t))}<p style="margin-bottom:16px">${esc(a.p)}</p><div class="bots">${a.ops.map(o => `<button type="button" class="b x" data-a="${o[0]}" data-id="${esc(a.id)}">${esc(o[1])}</button>`).join('')}<button type="button" class="b" data-a="fechar">Cancelar</button></div>`,
 };
 // mostra só os campos que valem para a escolha atual
@@ -392,6 +470,19 @@ const A = {
   async excluium(d) { const l = acha(d.id); if (await gravar([['lancs', l.id, l.fx && S.fixos.has(l.fx) ? { ...limpo(l), excl: true } : null]], 'Excluído', true)) fechar(); },
   async excluifrente(d) { const l = acha(d.id), f = S.fixos.get(l.fx), ops = cortaFixo(l.fx, l.k); if (l.pago) ops.push(['lancs', l.id, null]); ops.push(['fixos', l.fx, l.k ? { ...f, fimK: l.k } : null]); if (await gravar(ops, 'Excluídos', true)) fechar(); },
   mes(d) { U.ym = M.addMes(U.ym, +d.n); desenhar(); }, mesfat(d) { U.fat = M.addMes(U.fat || M.faturaDe(S.cartoes.get(U.cartao), M.hoje()), +d.n); desenhar(); },
+  saida(d) { Papel.preparar().catch(() => {}); abrir('saida', { k: d.k }); }, evcat(d) { U.evCat = U.evCat === d.id ? null : d.id; desenhar(); },
+  async gerar(d) {
+    const r = documento(d.v === 'det'); if (!r.partes.length || r.partes.every(p => !p.lin.length)) return erro('Não há nada neste período para colocar no relatório.');
+    if (d.k === 'print' && !iphone) { fechar(); setTimeout(() => Papel.imprimir(r), 60); return; }
+    dlg.querySelectorAll('.esc').forEach(b => b.disabled = true); erro('');
+    dlg.querySelector('.erro').textContent = 'Montando o PDF…'; await new Promise(ok => setTimeout(ok, 40));
+    try {
+      const nome = `${r.titulo} ${r.periodo}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w ]+/g, '-').trim().replace(/\s+/g, '-').toLowerCase() + (d.v === 'det' ? '-detalhado' : '') + '.pdf', f = new File([await Papel.pdf(r)], nome, { type: 'application/pdf' });
+      if (iphone && navigator.canShare?.({ files: [f] })) { pdfPronto = f; return abrir('pdfpronto'); }
+      const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); fechar(); aviso('PDF baixado');
+    } catch (e) { console.error(e); dlg.querySelectorAll('.esc').forEach(b => b.disabled = false); erro('Não consegui montar o PDF. Confira a internet e tente de novo.'); }
+  },
+  async compartilhar() { try { await navigator.share({ files: [pdfPronto] }); fechar(); } catch (e) { if (e.name !== 'AbortError') aviso('Não consegui abrir as opções. Tente de novo.'); } },
   escolhemes: d => abrir('mesano', { k: d.k, m: d.m, ano: d.m.slice(0, 4) }), ano(d) { const a = aberto.arg; abrir('mesano', { ...a, ano: +a.ano + +d.n }); },
   vaimes(d) { if (aberto.arg.k === 'mesfat') U.fat = d.m; else U.ym = d.m; fechar(); desenhar(); },
   async guardaVisual(v) { Vis.aplicar(v); desenhar(); const { modo, tema, cor, botao, preto } = Vis.atual; await gravar([['config', 'aparencia', { modo, tema, ...(cor ? { cor } : {}), ...(botao ? { botao } : {}), preto: !!preto }]]); },
