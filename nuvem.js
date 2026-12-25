@@ -1,7 +1,7 @@
 // Login e gravação na nuvem. O resto do aplicativo (app.js) só é aberto depois de entrar.
 {
 const COLS = ['contas', 'cartoes', 'categorias', 'lancs', 'fixos', 'limites', 'agenda'];
-const ent = document.querySelector('#entrada'), marca = '<p class="marca"><i class="ph ph-wallet"></i>Minhas finanças</p>';
+const ent = document.querySelector('#entrada'), marca = '<p class="marca"><i class="ph ph-wallet"></i>Finanças de J</p>';
 const ERROS = { 'auth/invalid-credential': 'E-mail ou senha errados.', 'auth/wrong-password': 'E-mail ou senha errados.', 'auth/user-not-found': 'E-mail ou senha errados.', 'auth/invalid-email': 'Confira o e-mail.', 'auth/email-already-in-use': 'Este e-mail já tem conta. Toque em “Já tenho conta”.', 'auth/weak-password': 'Use uma senha maior, com pelo menos 8 letras ou números.', 'auth/password-does-not-meet-requirements': 'Use uma senha mais forte, com letras e números.', 'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos.', 'auth/network-request-failed': 'Sem internet. Tente de novo.', 'auth/operation-not-allowed': 'Novas contas estão bloqueadas.', 'auth/admin-restricted-operation': 'Novas contas estão bloqueadas.' };
 let instalar = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; });
@@ -74,7 +74,7 @@ function abrirApp(auth, fs, user) {
     },
   };
   document.body.classList.remove('fora'); ent.innerHTML = '';
-  const s = document.createElement('script'); s.src = 'app.js?v=6'; document.body.append(s);
+  const s = document.createElement('script'); s.src = 'app.js?v=7'; document.body.append(s);
 }
 
 if (!window.CONFIG) ent.innerHTML = `${marca}<p>O aplicativo ainda não foi ligado à nuvem.</p>`;

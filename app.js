@@ -493,7 +493,7 @@ const A = {
     const q = x => { let s = String(x ?? ''); if (/^[=+\-@]/.test(s) && !/^-?\d+,\d\d$/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }, T = { d: 'Despesa', r: 'Receita', t: 'Transferência', f: 'Pagamento de fatura', a: 'Ajuste' };
     const ls = M.todos(S, M.fimMes(M.addMes(M.hoje().slice(0, 7), 1)));
     const csv = '\ufeff' + [['Data', 'Tipo', 'Descrição', 'Valor', 'Conta', 'Destino', 'Cartão', 'Fatura', 'Categoria', 'Pago', 'Parcela', 'Observação'], ...ls.map(l => [dma(l.data), T[l.tipo], l.desc, (((l.tipo === 'd' || l.tipo === 'f' ? -1 : 1) * l.valor) / 100).toFixed(2).replace('.', ','), S.contas.get(l.conta)?.nome, S.contas.get(l.destino)?.nome, S.cartoes.get(l.cartao)?.nome, l.fat, 'dr'.includes(l.tipo) ? nomeCat(l) : '', l.cartao ? '' : l.pago ? 'Sim' : 'Não', l.parc, l.obs])].map(r => r.map(q).join(';')).join('\r\n');
-    try { await baixar.save({ filename: `minhas-financas-${M.hoje()}.csv`, data: csv }); aviso('Planilha pronta'); } catch (e) { if (e.code !== 'declined') aviso('Não deu para baixar por aqui. Tente pelo navegador do computador.'); }
+    try { await baixar.save({ filename: `financas-de-j-${M.hoje()}.csv`, data: csv }); aviso('Planilha pronta'); } catch (e) { if (e.code !== 'declined') aviso('Não deu para baixar por aqui. Tente pelo navegador do computador.'); }
   },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { e.preventDefault(); A[b.dataset.a]?.(b.dataset); } else if (dlg.open && e.target.closest('.menug a')) fechar(); });

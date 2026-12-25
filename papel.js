@@ -4,7 +4,7 @@ window.Papel = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const hoje = () => new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   const arcos = r => { const t = r.reduce((s, x) => s + x.v, 0); let a = 0; return r.filter(x => x.v > 0).map(x => { const i = a; a += x.v / t; return { ...x, i, f: a }; }); };
-  const rotulo = r => ['Minhas finanças', r.nome, 'gerado em ' + hoje()].filter(Boolean).join(' · ');
+  const rotulo = r => ['Finanças de J', r.nome, 'gerado em ' + hoje()].filter(Boolean).join(' · ');
 
   function imprimir(r) {
     document.querySelector('#papel')?.remove();

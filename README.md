@@ -1,4 +1,4 @@
-# Minhas finanças
+# Finanças de J
 
 Aplicativo pessoal de controle financeiro, com lançamento manual. Funciona no navegador e pode ser instalado no celular.
 
