@@ -74,7 +74,7 @@ function abrirApp(auth, fs, user) {
     },
   };
   document.body.classList.remove('fora'); ent.innerHTML = '';
-  const s = document.createElement('script'); s.src = 'app.js?v=5'; document.body.append(s);
+  const s = document.createElement('script'); s.src = 'app.js?v=6'; document.body.append(s);
 }
 
 if (!window.CONFIG) ent.innerHTML = `${marca}<p>O aplicativo ainda não foi ligado à nuvem.</p>`;

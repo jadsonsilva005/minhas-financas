@@ -7,7 +7,7 @@ const Vis = window.Visual, nomeDono = () => (S.config.get('perfil')?.nome || '')
 const guarda = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 let db = null, baixar = null, pronto = false, aberto = null;
 // estado da tela (o que está escolhido agora)
-let U = { ym: M.hoje().slice(0, 7), dia: M.hoje(), f: { origem: '', tipo: '', cat: '', tag: '', busca: '', per: '' }, per: 'mes', graf: 'rosca', rel: 'categorias', relTipo: 'd', evCat: null, es: 'mes', relConta: '', catTipo: 'd', cartao: '', fat: '' };
+let U = { ym: M.hoje().slice(0, 7), dia: M.hoje(), f: { origem: '', tipo: '', cat: '', busca: '', per: '' }, per: 'mes', graf: 'rosca', rel: 'categorias', relTipo: 'd', evCat: null, es: 'mes', relConta: '', catTipo: 'd', cartao: '', fat: '' };
 let oculto = guarda.get('oculto') === '1';
 
 // ---------- formatos ----------
@@ -26,8 +26,9 @@ const ico = n => `<i class="ph ph-${esc(n)}" aria-hidden="true"></i>`;
 const cor = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#777777';
 const lista = (m, arq) => [...m].map(([id, x]) => ({ id, ...x })).filter(x => arq === undefined || !!x.arq === arq).sort((a, b) => (a.ord ?? 999) - (b.ord ?? 999) || a.nome.localeCompare(b.nome, 'pt'));
 const sigla = n => esc((n || '?').split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase());
-const bConta = c => `<span class="bola" style="--c:${cor(c?.cor)}">${sigla(c?.nome)}</span>`;
-const bCartao = c => `<span class="bola q" style="--c:${cor(c?.cor)}">${sigla(c?.nome)}</span>`;
+const IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]{20,60000}$/, temImg = c => IMG.test(c?.img || '');
+const selo = (c, q) => temImg(c) ? `<span class="bola foto ${q}"><img src="${c.img}" alt=""></span>` : `<span class="bola ${q}" style="--c:${cor(c?.cor)}">${sigla(c?.nome)}</span>`;
+const bConta = c => selo(c, ''), bCartao = c => selo(c, 'q');
 const bCat = c => `<span class="bola" style="--c:${cor(c?.cor)}">${ico(c?.icone || 'shapes')}</span>`;
 const nomeCat = l => { const c = S.categorias.get(l.cat); if (!c) return 'Sem categoria'; const s = (c.subs || []).find(x => x.id === l.sub); return c.nome + (s ? ' · ' + s.nome : ''); };
 const ultimoDiaLista = ym => M.fimMes(ym);
@@ -54,7 +55,7 @@ async function gravar(ops, txt, comDesfazer) {
 const limpo = l => { const { id, prev, ...r } = l; return r; };
 
 // ---------- menu ----------
-const TELAS = [['inicio', 'Visão geral', 'squares-four'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['agenda', 'Agenda', 'calendar-blank'], ['relatorios', 'Relatórios', 'chart-bar'], ['limites', 'Limite de gastos', 'target'], 0, ['contas', 'Contas', 'bank'], ['cartoes', 'Cartões', 'credit-card'], ['categorias', 'Categorias', 'shapes'], ['tags', 'Tags', 'tag'], ['copia', 'Minha conta', 'user'], ['ajustes', 'Configurações', 'gear']];
+const TELAS = [['inicio', 'Visão geral', 'squares-four'], ['lancamentos', 'Lançamentos', 'list-bullets'], ['agenda', 'Agenda', 'calendar-blank'], ['relatorios', 'Relatórios', 'chart-bar'], ['limites', 'Limite de gastos', 'target'], 0, ['contas', 'Contas', 'bank'], ['cartoes', 'Cartões', 'credit-card'], ['categorias', 'Categorias', 'shapes'], ['copia', 'Minha conta', 'user'], ['ajustes', 'Configurações', 'gear']];
 let tela = 'inicio';
 const rota = () => { const h = location.hash.slice(1); return TELAS.some(t => t && t[0] === h) ? h : 'inicio'; };
 function menu() {
@@ -77,7 +78,7 @@ function linhaLanc(l, comData) {
   else { b = bCat(S.categorias.get(l.cat)); sub = `${nomeCat(l)} · ${k ? 'Cartão ' + k.nome : c?.nome || '?'}`; v = (l.tipo === 'r' && !oculto ? '+' : '') + cur(l.tipo === 'r' ? l.valor : -l.valor); cl = l.tipo === 'r' ? 'r' : ''; }
   const marcas = (l.parc ? ` <span class="et">${esc(l.parc)}</span>` : '') + (l.rep || (l.fx && !l.parc) ? ' ' + `<span class="et">fixo</span>` : '');
   const semPago = l.cartao || l.tipo === 'a';
-  return `<div class="li">${b}<button type="button" class="t" data-a="editar" data-id="${esc(l.id)}"><b>${esc(nome)}${marcas}</b><small>${esc(dt + sub)}${(l.tags || []).map(t => ' #' + esc(t)).join('')}</small></button><span class="v num ${cl}">${v}</span>${semPago ? '' : `<button type="button" class="pg ${l.pago ? 'on' : ''}" data-a="pagar" data-id="${esc(l.id)}" aria-pressed="${!!l.pago}" aria-label="${l.pago ? 'Pago. Marcar como não pago' : 'Não pago. Marcar como pago'}">${ico(l.pago ? 'thumbs-up' : 'thumbs-down')}</button>`}</div>`;
+  return `<div class="li">${b}<button type="button" class="t" data-a="editar" data-id="${esc(l.id)}"><b>${esc(nome)}${marcas}</b><small>${temImg(k || c) ? `<img class="selinho ${k ? 'q' : ''}" src="${(k || c).img}" alt="">` : ''}${esc(dt + sub)}</small></button><span class="v num ${cl}">${v}</span>${semPago ? '' : `<button type="button" class="pg ${l.pago ? 'on' : ''}" data-a="pagar" data-id="${esc(l.id)}" aria-pressed="${!!l.pago}" aria-label="${l.pago ? 'Pago. Marcar como não pago' : 'Não pago. Marcar como pago'}">${ico(l.pago ? 'thumbs-up' : 'thumbs-down')}</button>`}</div>`;
 }
 // Faturas em aberto com vencimento entre duas datas
 function faturasAbertas(ls, de, ate) {
@@ -112,13 +113,11 @@ const V = {
   },
   lancamentos() {
     const o = (v, t, s) => `<option value="${esc(v)}" ${s === v ? 'selected' : ''}>${esc(t)}</option>`, f = U.f;
-    const tags = todasTags();
     return `${topo('Lançamentos', seletorMes(U.ym) + `<button type="button" class="b p" data-a="novo" data-t="d">${ico('plus')}Lançamento</button>`)}
     <section class="card"><div class="filtros"><select id="f-origem" data-f="origem" aria-label="Conta ou cartão">${o('', 'Todas as contas', f.origem)}<optgroup label="Contas">${lista(S.contas, false).map(c => o('c:' + c.id, c.nome, f.origem)).join('')}</optgroup><optgroup label="Cartões">${lista(S.cartoes, false).map(c => o('k:' + c.id, c.nome, f.origem)).join('')}</optgroup></select>
     <select id="f-tipo" data-f="tipo" aria-label="Tipo">${[['', 'Todos os tipos'], ['r', 'Receitas'], ['d', 'Despesas'], ['np', 'Não pagos'], ['t', 'Transferências'], ['fx', 'Fixos'], ['pc', 'Parcelados']].map(x => o(x[0], x[1], f.tipo)).join('')}</select>
     <select id="f-cat" data-f="cat" aria-label="Categoria">${o('', 'Todas as categorias', f.cat)}${['d', 'r'].map(t => `<optgroup label="${t === 'd' ? 'Despesas' : 'Receitas'}">${lista(S.categorias).filter(c => c.tipo === t).map(c => o(c.id, c.nome, f.cat)).join('')}</optgroup>`).join('')}</select>
     <select id="f-per" data-f="per" aria-label="Período">${o('', 'Só este mês', f.per)}${o('ano', 'Ano de ' + U.ym.slice(0, 4), f.per)}${o('tudo', 'Todo o histórico', f.per)}</select>
-    ${tags.length ? `<select id="f-tag" data-f="tag" aria-label="Tag">${o('', 'Todas as tags', f.tag)}${tags.map(t => o(t, '#' + t, f.tag)).join('')}</select>` : ''}
     <input id="f-busca" data-f="busca" type="search" placeholder="Buscar" aria-label="Buscar por descrição" value="${esc(f.busca)}"></div><div id="lista">${listaLanc()}</div></section>`;
   },
   agenda() {
@@ -136,7 +135,7 @@ const V = {
     <section class="card"><div class="cab"><h2>${dm(d)}, ${SEM[semana(d)]}</h2><button type="button" class="b" data-a="fagenda">${ico('plus')}Compromisso</button></div>${ev.get(d).map(i => i.h).join('') || vazio('Nada marcado neste dia.')}</section>`;
   },
   relatorios() {
-    const abas = [['categorias', 'Categorias'], ['es', 'Entradas e saídas'], ['contas', 'Contas'], ['tags', 'Tags']];
+    const abas = [['categorias', 'Categorias'], ['es', 'Entradas e saídas'], ['contas', 'Contas']];
     return `${topo('Relatórios', seletorMes(U.ym))}<div class="abas" style="background:var(--card)">${abas.map(a => `<button type="button" data-a="aba" data-k="rel" data-v="${a[0]}" aria-pressed="${U.rel === a[0]}" style="${U.rel === a[0] ? 'background:var(--soft)' : ''}">${a[1]}</button>`).join('')}</div><section class="card"><div class="cab ferr">${U.rel === 'categorias' ? `<div class="abas grafs"><button type="button" data-a="aba" data-k="graf" data-v="rosca" aria-pressed="${U.graf === 'rosca'}" aria-label="Ver em rosca">${ico('chart-donut')}</button><button type="button" data-a="aba" data-k="graf" data-v="linha" aria-pressed="${U.graf === 'linha'}" aria-label="Ver evolução mês a mês">${ico('chart-line')}</button></div>` : '<span></span>'}<span class="acoesc"><button type="button" class="b" data-a="saida" data-k="print">${ico('printer')}Imprimir</button><button type="button" class="b" data-a="saida" data-k="pdf">${ico('file-pdf')}PDF</button></span></div>${R[U.rel]()}</section>`;
   },
   limites() {
@@ -161,13 +160,10 @@ const V = {
     const card = (id, nome, x) => `<button type="button" class="tema" data-a="tema" data-id="${id}" aria-pressed="${v.tema === id}" ${mini(x)}>${mostra}<span>${v.tema === id ? '✓ ' : ''}${esc(nome)}</span></button>`;
     const cp = /^#[0-9a-f]{6}$/i.test(v.cor || '') ? v.cor : '#2f55c8', cb = /^#[0-9a-f]{6}$/i.test(v.botao || '') ? v.botao : '#ff7a59';
     return `${topo('Configurações')}<section class="card"><h2>Seu nome</h2><form data-s="nome" class="par" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Como quer ser chamado<input id="p-nome" name="nome" maxlength="30" autocomplete="given-name" value="${esc(nomeDono())}"></label><button class="b p">Salvar</button></form></section>
+    <section class="card" id="logos"><h2>Imagem dos bancos e cartões</h2><p class="mut peq" style="margin-bottom:6px">Toque em um banco e escolha a imagem dele, da galeria ou dos arquivos. Sem imagem, aparecem as letras.</p>${[['contas', false], ['cartoes', false], ['contas', true], ['cartoes', true]].flatMap(([k, arq]) => lista(S[k], arq).map(c => `<div class="li">${k === 'contas' ? bConta(c) : bCartao(c)}<label class="t logo"><b>${esc(c.nome)}</b><small>${k === 'contas' ? 'Conta' : 'Cartão'}${arq ? ' arquivad' + (k === 'contas' ? 'a' : 'o') : ''} · ${temImg(c) ? 'trocar imagem' : 'escolher imagem'}</small><input type="file" accept="image/*" id="g-${k}-${esc(c.id)}" data-logo="${k}" data-id="${esc(c.id)}"></label>${temImg(c) ? `<button type="button" class="ib" data-a="tiralogo" data-k="${k}" data-id="${esc(c.id)}" aria-label="Tirar imagem de ${esc(c.nome)}">${ico('trash')}</button>` : ico('plus')}</div>`)).join('')}</section>
     <section class="card"><h2>Claro ou escuro</h2><div class="abas" style="margin:0">${[['claro', 'Claro', 'sun'], ['escuro', 'Escuro', 'moon'], ['auto', 'Automático', 'circle-half']].map(m => `<button type="button" data-a="modo" data-v="${m[0]}" aria-pressed="${v.modo === m[0]}">${m[1]}</button>`).join('')}</div><p class="mut peq" style="margin-top:8px">No automático, o app segue o seu aparelho.</p></section>
     <section class="card"><h2>Temas</h2><div class="temas">${Object.entries(Vis.TEMAS).map(([id, t]) => card(id, t.nome, { tema: id })).join('')}</div><p class="mut peq" style="margin-top:10px">Os temas “Preto” ficam com o fundo todo preto no modo escuro.</p></section>
     <section class="card"><h2>Monte o seu</h2><div class="par" style="align-items:end"><label>Cor principal<input type="color" id="v-cor" data-vis="cor" value="${cp}" style="width:100%"></label><label>Cor dos botões<input type="color" id="v-botao" data-vis="botao" value="${cb}" style="width:100%"></label></div><label class="chk"><input type="checkbox" id="v-preto" data-vis="preto" ${v.preto ? 'checked' : ''}>Fundo preto no modo escuro</label><div class="temas">${card('meu', 'Meu tema', { ...v, tema: 'meu' })}</div></section>`;
-  },
-  tags() {
-    const ts = todasTags();
-    return `${topo('Tags')}<section class="card">${ts.map(t => `<div class="li"><span class="bola" style="--c:#5b6ee0">${ico('tag')}</span><button type="button" class="t" data-a="vertag" data-t="${esc(t)}"><b>#${esc(t)}</b><small>${[...S.lancs.values()].filter(l => !l.excl && l.tags?.includes(t)).length} lançamentos</small></button></div>`).join('') || vazio('Nenhuma tag ainda. Para criar, escreva a tag no campo “Tags” de um lançamento.')}</section>`;
   },
   copia() {
 const n = window.nuvem;
@@ -177,7 +173,6 @@ const n = window.nuvem;
   },
 };
 const abas2 = (k, ops) => `<div class="abas">${ops.map(o => `<button type="button" data-a="aba" data-k="${k}" data-v="${o[0]}" aria-pressed="${U[k] === o[0]}">${o[1]}</button>`).join('')}</div>`;
-const todasTags = () => [...new Set([...S.lancs.values(), ...S.fixos.values()].flatMap(l => l.excl ? [] : l.tags || []))].sort((a, b) => a.localeCompare(b, 'pt'));
 const pct = (v, t) => t ? Math.max(0, v / t * 100) : 0;
 function barraCat(id, v, total, subs) {
   const c = S.categorias.get(id);
@@ -189,11 +184,11 @@ function barraLim(id, lim, ym) {
 }
 function listaLanc() {
   const f = U.f, ym = U.ym, largo = f.per, fim = f.per === 'ano' ? ym.slice(0, 4) + '-12-31' : M.fimMes(f.per && ym < M.hoje().slice(0, 7) ? M.hoje().slice(0, 7) : ym), pre = f.per === 'tudo' ? '' : f.per === 'ano' ? ym.slice(0, 4) : ym, tds = M.todos(S, fim), b = f.busca.trim().toLowerCase(), cartao = f.origem.startsWith('k:') ? f.origem.slice(2) : '', conta = f.origem.startsWith('c:') ? f.origem.slice(2) : '';
-  const comCartao = largo || cartao || f.cat || f.tag || b;
-  const ls = tds.filter(l => l.data.startsWith(pre) && (comCartao || !l.cartao || l.tipo === 'f') && (!cartao || l.cartao === cartao) && (!conta || l.conta === conta || l.destino === conta) && (!f.cat || l.cat === f.cat) && (!f.tag || l.tags?.includes(f.tag))
+  const comCartao = largo || cartao || f.cat || b;
+  const ls = tds.filter(l => l.data.startsWith(pre) && (comCartao || !l.cartao || l.tipo === 'f') && (!cartao || l.cartao === cartao) && (!conta || l.conta === conta || l.destino === conta) && (!f.cat || l.cat === f.cat)
     && (!b || (l.desc + ' ' + (l.obs || '')).toLowerCase().includes(b)) && (!f.tipo || (f.tipo === 'np' ? !l.pago && !l.cartao : f.tipo === 'fx' ? l.rep || l.fx && !l.parc : f.tipo === 'pc' ? l.parc : l.tipo === f.tipo)));
   const filtrado = Object.values(f).some(Boolean); let h = '', d = '';
-  const abertas = filtrado && f.tipo !== 'np' ? [] : faturasAbertas(tds, ym + '-01', fim).filter(() => !conta && !f.cat && !f.tag && !b);
+  const abertas = filtrado && f.tipo !== 'np' ? [] : faturasAbertas(tds, ym + '-01', fim).filter(() => !conta && !f.cat && !b);
   const it = largo ? ls.slice(-300).reverse().map(l => ({ d: l.data, h: linhaLanc(l) })) : [...ls.map(l => ({ d: l.data, h: linhaLanc(l) })), ...abertas.map(x => ({ d: x.v, h: linhaFatura(x) }))].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   for (const x of it) { if (x.d !== d) { d = x.d; h += `<p class="dia">${dma(d)}, ${SEM[semana(d)]}</p>`; } h += x.h; }
   if (largo && ls.length > 300) h = `<p class="mut peq" style="padding-top:10px">Mostrando os 300 mais recentes de ${ls.length}. Use os filtros ou a busca para achar os outros. Os totais somam todos.</p>` + h;
@@ -272,10 +267,6 @@ function documento(det) {
     r.titulo = 'Conta ' + (S.contas.get(id)?.nome || '');
     partes.push({ col: ['Resumo', 'Valor (R$)'], num: [1], larg: { 1: 40 }, lin: [['Saldo no começo do mês', real(ini)], ['Entradas', real(en)], ['Saídas', real(sa)]], pe: ['Saldo no fim do mês', real(ini + en + sa)] });
     if (det) { let s = ini; partes.push({ h: 'Movimentações', col: ['Data', 'Descrição', 'Categoria', 'Valor', 'Saldo'], num: [3, 4], larg: { 0: 20, 2: 42, 3: 27, 4: 28 }, lin: ls.map((l, i) => { s += ef[i]; return [dma(l.data), l.tipo === 'f' ? 'Fatura ' + (S.cartoes.get(l.cartao)?.nome || '') : l.desc, l.tipo === 't' ? ondeL(l) : 'dr'.includes(l.tipo) ? nomeC(l.cat) : '', real(ef[i]), real(s)]; }) }); }
-  } else {
-    r.titulo = 'Relatório por tag'; const ls = M.todos(S, M.fimMes(ym)).filter(l => l.data.startsWith(ym) && 'dr'.includes(l.tipo) && l.tags?.length), ts = [...new Set(ls.flatMap(l => l.tags))].sort((a, b) => a.localeCompare(b, 'pt')), sg = l => l.tipo === 'r' ? l.valor : -l.valor;
-    if (ts.length) partes.push({ col: ['Tag', 'Valor (R$)'], num: [1], larg: { 1: 40 }, lin: ts.map(t => ['#' + t, real(M.soma(ls.filter(l => l.tags.includes(t)).map(sg)))]) });
-    if (det) for (const t of ts) partes.push({ h: '#' + t, col: LG, num: [4], larg, lin: ls.filter(l => l.tags.includes(t)).map(l => [dma(l.data), l.desc, nomeC(l.cat), ondeL(l), real(sg(l))]) });
   }
   return r;
 }
@@ -311,10 +302,6 @@ const R = {
     const mx = Math.max(...pts, 0), mn = Math.min(...pts, 0), h = mx - mn || 1, x = i => i / (pts.length - 1) * 600, y = v => 190 - (v - mn) / h * 170;
     let p = `M0 ${y(pts[0])}`; pts.forEach((v, i) => { if (i) p += `H${x(i)}V${y(v)}`; });
     return `<select id="r-conta" data-u="relConta" aria-label="Conta">${cs.map(c => `<option value="${esc(c.id)}" ${c.id === id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select><p style="margin:18px 0 6px">Saldo no fim do mês <b class="num" style="font-size:24px">${din(s)}</b></p><svg class="linha" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Saldo dia a dia"><path d="${p}V${y(0)}H0Z" fill="var(--pri)" opacity=".14"/><path d="${p}" fill="none" stroke="var(--pri)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><p class="mut peq" style="display:flex;justify-content:space-between"><span>01/${ym.slice(5)}</span><span>maior saldo ${din(Math.max(...pts))}</span><span>${dm(fim)}</span></p>${[['Saldo no começo do mês', ini, ''], ['Entradas', ent, 'r'], ['Saídas', -sai, 'd']].map(r => `<div class="li"><span class="t">${r[0]}</span><b class="v num ${r[2]}">${din(r[1])}</b></div>`).join('')}<p class="mut peq">Aqui contam também transferências e pagamentos de fatura.</p>`;
-  },
-  tags() {
-    const m = new Map(); for (const l of M.todos(S, M.fimMes(U.ym))) if (l.data.startsWith(U.ym) && 'dr'.includes(l.tipo)) for (const t of l.tags || []) m.set(t, (m.get(t) || 0) + (l.tipo === 'r' ? l.valor : -l.valor));
-    return [...m].sort((a, b) => a[1] - b[1]).map(([t, v]) => `<div class="li"><button type="button" class="t" data-a="vertag" data-t="${esc(t)}"><b>#${esc(t)}</b></button><b class="v num ${v < 0 ? 'd' : 'r'}">${din(v)}</b></div>`).join('') || vazio('Nenhum lançamento com tag neste mês.');
   },
 };
 function desenhar() {
@@ -361,7 +348,7 @@ const J = {
     <div class="par"><label>Data<input id="d-data" type="date" name="data" required value="${n.data || a.data || M.hoje()}"></label>${t === 't' ? '' : `<label data-so="k">Fatura<select id="d-fat" name="fat" data-atual="${esc(n.fat || a.fat || '')}"></select></label>`}<label class="chk" data-so="c" style="align-self:end"><input type="checkbox" id="d-pago" name="pago" ${novo || n.pago ? 'checked' : ''}>${t === 'r' ? 'Já recebi' : t === 't' ? 'Já transferi' : 'Já paguei'}</label></div>
     ${n.fx || !novo ? '' : `<div class="par"><label>Repetição<select id="d-rep" name="rep">${op('', 'Não repete')}${op('fixo', 'Fixo (repete sempre)')}${op('parc', 'Parcelado')}</select></label><label data-so="rep">De quanto em quanto<select id="d-freq" name="freq">${Object.entries(M.FREQ).map(([k, v]) => op(k, v[2], 'mensal')).join('')}</select></label></div>
     <div class="par" data-so="parc"><label>Quantas parcelas<input id="d-total" name="total" type="number" min="2" max="420" value="2" inputmode="numeric"></label><label>Começa na parcela<input id="d-p0" name="p0" type="number" min="1" max="420" value="1" inputmode="numeric"></label></div><p class="mut peq" data-so="parc">O valor lá em cima é o de cada parcela.</p>`}
-    <div class="par"><label>Tags (separe com vírgula)<input id="d-tags" name="tags" value="${esc((n.tags || []).join(', '))}"></label><label>Observação<input id="d-obs" name="obs" maxlength="300" value="${esc(n.obs || '')}"></label></div>
+    <label>Observação<input id="d-obs" name="obs" maxlength="300" value="${esc(n.obs || '')}"></label>
     ${n.fx && !novo ? `<label>Aplicar em<select id="d-esc" name="escopo">${op('um', 'Só neste')}${op('frente', 'Neste e nos próximos')}</select></label>` : ''}
     <p class="erro" role="alert"></p><div class="bots"><button class="b p">Salvar</button>${novo ? '<button class="b" value="mais" name="mais">Salvar e criar outro</button>' : `<button type="button" class="b" data-a="duplicar" data-id="${esc(l.id)}">${ico('copy')}Copiar</button><button type="button" class="b x" data-a="excluir" data-id="${esc(l.id)}">${ico('trash')}Excluir</button>`}</div></form>`;
   },
@@ -371,11 +358,11 @@ const J = {
   },
   conta(a) {
     const c = S.contas.get(a.id), sd = c ? M.saldoConta(S, a.id) : 0;
-    return `${cabecalho(c ? 'Editar conta' : 'Nova conta')}<form data-s="conta"><label>Nome<input id="d-nome" name="nome" required maxlength="40" value="${esc(c?.nome || '')}"></label><div class="par"><label>${c ? 'Saldo de hoje (R$)' : 'Saldo atual (R$)'}${campoV('saldo', sd, 1)}</label>${cores(c?.cor)}</div>${c ? '<p class="mut peq">Se o saldo não bate com o do banco, corrija aqui. O app cria um ajuste sozinho.</p>' : ''}<label class="chk"><input type="checkbox" id="d-soma" name="soma" ${!c || c.soma ? 'checked' : ''}>Somar no saldo geral</label>${c ? `<label class="chk"><input type="checkbox" id="d-arq" name="arq" ${c.arq ? 'checked' : ''}>Conta arquivada (não uso mais)</label>` : ''}<p class="erro" role="alert"></p><div class="bots"><button class="b p">Salvar</button>${c ? `<button type="button" class="b" data-a="verconta" data-id="${esc(a.id)}">Ver lançamentos</button><button type="button" class="b x" data-a="excluirconta" data-id="${esc(a.id)}">${ico('trash')}Excluir</button>` : ''}</div></form>`;
+    return `${cabecalho(c ? 'Editar conta' : 'Nova conta')}<form data-s="conta"><label>Nome<input id="d-nome" name="nome" required maxlength="40" value="${esc(c?.nome || '')}"></label><div class="par"><label>${c ? 'Saldo de hoje (R$)' : 'Saldo atual (R$)'}${campoV('saldo', sd, 1)}</label>${cores(c?.cor)}</div>${c ? '<p class="mut peq">Se o saldo não bate com o do banco, corrija aqui. O app cria um ajuste sozinho.</p>' : ''}<label class="chk"><input type="checkbox" id="d-soma" name="soma" ${!c || c.soma ? 'checked' : ''}>Somar no saldo geral</label>${c ? `<label class="chk"><input type="checkbox" id="d-arq" name="arq" ${c.arq ? 'checked' : ''}>Conta arquivada (não uso mais)</label><button type="button" class="b" data-a="logos">Escolher imagem do banco</button>` : ''}<p class="erro" role="alert"></p><div class="bots"><button class="b p">Salvar</button>${c ? `<button type="button" class="b" data-a="verconta" data-id="${esc(a.id)}">Ver lançamentos</button><button type="button" class="b x" data-a="excluirconta" data-id="${esc(a.id)}">${ico('trash')}Excluir</button>` : ''}</div></form>`;
   },
   cartao(a) {
     const c = S.cartoes.get(a.id), d = (n, v) => `<input id="d-${n}" name="${n}" type="number" min="1" max="31" required inputmode="numeric" value="${v || ''}">`;
-    return `${cabecalho(c ? 'Editar cartão' : 'Novo cartão')}<form data-s="cartao"><label>Nome<input id="d-nome" name="nome" required maxlength="40" value="${esc(c?.nome || '')}"></label><div class="par"><label>Limite total (R$)${campoV('limite', c?.limite)}</label>${cores(c?.cor)}</div><div class="par"><label>Dia que fecha${d('fecha', c?.fecha)}</label><label>Dia que vence${d('vence', c?.vence)}</label></div><p class="mut peq">Não coloque o número do cartão. O app não precisa dele.</p>${c ? `<label class="chk"><input type="checkbox" id="d-arq" name="arq" ${c.arq ? 'checked' : ''}>Cartão arquivado (não uso mais)</label>` : ''}<p class="erro" role="alert"></p><div class="bots"><button class="b p">Salvar</button>${c ? `<button type="button" class="b x" data-a="excluircartao" data-id="${esc(a.id)}">${ico('trash')}Excluir</button>` : ''}</div></form>`;
+    return `${cabecalho(c ? 'Editar cartão' : 'Novo cartão')}<form data-s="cartao"><label>Nome<input id="d-nome" name="nome" required maxlength="40" value="${esc(c?.nome || '')}"></label><div class="par"><label>Limite total (R$)${campoV('limite', c?.limite)}</label>${cores(c?.cor)}</div><div class="par"><label>Dia que fecha${d('fecha', c?.fecha)}</label><label>Dia que vence${d('vence', c?.vence)}</label></div><p class="mut peq">Não coloque o número do cartão. O app não precisa dele.</p>${c ? `<label class="chk"><input type="checkbox" id="d-arq" name="arq" ${c.arq ? 'checked' : ''}>Cartão arquivado (não uso mais)</label><button type="button" class="b" data-a="logos">Escolher imagem do cartão</button>` : ''}<p class="erro" role="alert"></p><div class="bots"><button class="b p">Salvar</button>${c ? `<button type="button" class="b x" data-a="excluircartao" data-id="${esc(a.id)}">${ico('trash')}Excluir</button>` : ''}</div></form>`;
   },
   cat(a) {
     const c = S.categorias.get(a.id), t = c?.tipo || U.catTipo;
@@ -386,7 +373,7 @@ const J = {
     const c = S.agenda.get(a.id);
     return `${cabecalho(c ? 'Editar compromisso' : 'Novo compromisso')}<form data-s="agenda"><label>O que é<input id="d-titulo" name="titulo" required maxlength="80" value="${esc(c?.titulo || '')}"></label><div class="par"><label>Data<input id="d-data" type="date" required name="data" value="${c?.data || U.dia}"></label><label>Hora<input id="d-hora" type="time" name="hora" value="${esc(c?.hora || '')}"></label></div><label>Observação<input id="d-obs" name="obs" maxlength="300" value="${esc(c?.obs || '')}"></label><div class="bots"><button class="b p">Salvar</button>${c ? `<button type="button" class="b x" data-a="excluiragenda" data-id="${esc(a.id)}">${ico('trash')}Excluir</button>` : ''}</div></form>`;
   },
-  saida: a => { const cat = U.rel === 'categorias', n = { categorias: 'categorias', es: 'períodos', contas: 'resumo', tags: 'tags' }[U.rel], p = a.k === 'pdf'; return `${cabecalho(p ? 'Baixar em PDF' : 'Imprimir')}<div style="display:grid;gap:10px"><button type="button" class="b esc" data-a="gerar" data-k="${a.k}" data-v="det"><span><b>${p ? 'PDF detalhado' : 'Imprimir detalhado'}</b><small>${cat ? 'Categorias' : n[0].toUpperCase() + n.slice(1)} e lançamentos</small></span></button><button type="button" class="b esc" data-a="gerar" data-k="${a.k}" data-v="sin"><span><b>${p ? 'PDF resumido' : 'Imprimir resumido'}</b><small>Apenas ${n}</small></span></button></div><p class="erro" role="alert" style="margin-top:10px"></p>`; },
+  saida: a => { const cat = U.rel === 'categorias', n = { categorias: 'categorias', es: 'períodos', contas: 'resumo' }[U.rel], p = a.k === 'pdf'; return `${cabecalho(p ? 'Baixar em PDF' : 'Imprimir')}<div style="display:grid;gap:10px"><button type="button" class="b esc" data-a="gerar" data-k="${a.k}" data-v="det"><span><b>${p ? 'PDF detalhado' : 'Imprimir detalhado'}</b><small>${cat ? 'Categorias' : n[0].toUpperCase() + n.slice(1)} e lançamentos</small></span></button><button type="button" class="b esc" data-a="gerar" data-k="${a.k}" data-v="sin"><span><b>${p ? 'PDF resumido' : 'Imprimir resumido'}</b><small>Apenas ${n}</small></span></button></div><p class="erro" role="alert" style="margin-top:10px"></p>`; },
   pdfpronto: () => `${cabecalho('Relatório pronto')}<p class="mut" style="margin-bottom:14px">No menu que abrir, escolha Salvar em Arquivos, Imprimir ou mande para alguém.</p><button type="button" class="b p larg" data-a="compartilhar">${ico('share-network')}Abrir opções</button>`,
   confirma: a => `${cabecalho(esc(a.t))}<p style="margin-bottom:16px">${esc(a.p)}</p><div class="bots">${a.ops.map(o => `<button type="button" class="b x" data-a="${o[0]}" data-id="${esc(a.id)}">${esc(o[1])}</button>`).join('')}<button type="button" class="b" data-a="fechar">Cancelar</button></div>`,
 };
@@ -410,7 +397,7 @@ const SALVA = {
     if (!v.data) return erro('Escolha a data.');
     const desc = v.desc.trim() || (t === 't' ? 'Transferência' : ''); if (!desc) return erro('Escreva uma descrição.');
     if (t === 't' && v.conta === v.destino) return erro('Escolha duas contas diferentes.');
-    const k = v.origem?.startsWith('k:') ? v.origem.slice(2) : '', [cat, sub] = (v.cat || '').split('/'), tags = [...new Set(v.tags.split(',').map(x => x.trim().replace(/^#/, '')).filter(Boolean))];
+    const k = v.origem?.startsWith('k:') ? v.origem.slice(2) : '', [cat, sub] = (v.cat || '').split('/'), tags = (a.id && acha(a.id)?.tags) || [];
     const base = { tipo: t, desc, valor, ...(t === 't' ? { conta: v.conta, destino: v.destino } : k ? { cartao: k } : { conta: v.origem.slice(2) }), ...(cat ? { cat } : {}), ...(sub ? { sub } : {}), ...(tags.length ? { tags } : {}), ...(v.obs.trim() ? { obs: v.obs.trim() } : {}) };
     const fatDe = () => k ? { fat: v.fat || M.faturaDe(S.cartoes.get(k), v.data) } : {}, pago = !k && !!v.pago, l = a.id ? acha(a.id) : null, ops = [];
     if (a.id && !l) return erro('Este lançamento não existe mais.');
@@ -453,7 +440,7 @@ const SALVA = {
 };
 const usaConta = id => [...S.lancs.values(), ...S.fixos.values()].some(l => l.conta === id || l.destino === id), usaCartao = id => [...S.lancs.values(), ...S.fixos.values()].some(l => l.cartao === id), usaCat = id => [...S.lancs.values(), ...S.fixos.values()].some(l => l.cat === id);
 const ir = t => { if (location.hash.slice(1) === t) { tela = t; desenhar(); } else location.hash = t; };
-const zeraF = o => { U.f = { origem: '', tipo: '', cat: '', tag: '', busca: '', per: '', ...o }; };
+const zeraF = o => { U.f = { origem: '', tipo: '', cat: '', busca: '', per: '', ...o }; };
 
 const A = {
   fechar, menu: () => abrir('menu'),
@@ -486,11 +473,13 @@ const A = {
   escolhemes: d => abrir('mesano', { k: d.k, m: d.m, ano: d.m.slice(0, 4) }), ano(d) { const a = aberto.arg; abrir('mesano', { ...a, ano: +a.ano + +d.n }); },
   vaimes(d) { if (aberto.arg.k === 'mesfat') U.fat = d.m; else U.ym = d.m; fechar(); desenhar(); },
   async guardaVisual(v) { Vis.aplicar(v); desenhar(); const { modo, tema, cor, botao, preto } = Vis.atual; await gravar([['config', 'aparencia', { modo, tema, ...(cor ? { cor } : {}), ...(botao ? { botao } : {}), preto: !!preto }]]); },
+  async tiralogo(d) { const { img, ...c } = S[d.k].get(d.id); await gravar([[d.k, d.id, c]], 'Imagem retirada', true); },
+  logos() { if (dlg.open) fechar(); ir('ajustes'); setTimeout(() => $('#logos')?.scrollIntoView(), 80); },
   modo: d => A.guardaVisual({ modo: d.v }), modorapido: () => A.guardaVisual({ modo: Vis.escuro() ? 'claro' : 'escuro' }), tema: d => A.guardaVisual({ tema: d.id }),
   ocultar() { oculto = !oculto; guarda.set('oculto', oculto ? '1' : '0'); desenhar(); },
   aba(d) { U[d.k] = d.v; desenhar(); }, dia(d) { U.dia = d.d; desenhar(); },
   verconta(d) { if (dlg.open) fechar(); zeraF({ origem: 'c:' + d.id }); ir('lancamentos'); },
-  vercat(d) { zeraF({ cat: d.id }); if (tela === 'inicio') U.ym = M.hoje().slice(0, 7); ir('lancamentos'); }, vertag(d) { zeraF({ tag: d.t }); ir('lancamentos'); },
+  vercat(d) { zeraF({ cat: d.id }); if (tela === 'inicio') U.ym = M.hoje().slice(0, 7); ir('lancamentos'); },
   fatura(d) { U.cartao = d.id; U.fat = d.m; ir('cartoes'); main.scrollIntoView(); }, voltacartoes() { U.cartao = ''; desenhar(); },
   pagarfat: () => abrir('pagfat', { cartao: U.cartao, fat: U.fat || M.faturaDe(S.cartoes.get(U.cartao), M.hoje()) }),
   fconta: d => abrir('conta', { id: d.id }), fcartao: d => abrir('cartao', { id: d.id }), fcat: d => abrir('cat', { id: d.id }), flimite: d => abrir('limite', { id: d.id }), fagenda: d => abrir('agenda', { id: d.id }),
@@ -503,7 +492,7 @@ const A = {
   async baixar() {
     const q = x => { let s = String(x ?? ''); if (/^[=+\-@]/.test(s) && !/^-?\d+,\d\d$/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }, T = { d: 'Despesa', r: 'Receita', t: 'Transferência', f: 'Pagamento de fatura', a: 'Ajuste' };
     const ls = M.todos(S, M.fimMes(M.addMes(M.hoje().slice(0, 7), 1)));
-    const csv = '\ufeff' + [['Data', 'Tipo', 'Descrição', 'Valor', 'Conta', 'Destino', 'Cartão', 'Fatura', 'Categoria', 'Pago', 'Parcela', 'Tags', 'Observação'], ...ls.map(l => [dma(l.data), T[l.tipo], l.desc, (((l.tipo === 'd' || l.tipo === 'f' ? -1 : 1) * l.valor) / 100).toFixed(2).replace('.', ','), S.contas.get(l.conta)?.nome, S.contas.get(l.destino)?.nome, S.cartoes.get(l.cartao)?.nome, l.fat, 'dr'.includes(l.tipo) ? nomeCat(l) : '', l.cartao ? '' : l.pago ? 'Sim' : 'Não', l.parc, (l.tags || []).join(' '), l.obs])].map(r => r.map(q).join(';')).join('\r\n');
+    const csv = '\ufeff' + [['Data', 'Tipo', 'Descrição', 'Valor', 'Conta', 'Destino', 'Cartão', 'Fatura', 'Categoria', 'Pago', 'Parcela', 'Observação'], ...ls.map(l => [dma(l.data), T[l.tipo], l.desc, (((l.tipo === 'd' || l.tipo === 'f' ? -1 : 1) * l.valor) / 100).toFixed(2).replace('.', ','), S.contas.get(l.conta)?.nome, S.contas.get(l.destino)?.nome, S.cartoes.get(l.cartao)?.nome, l.fat, 'dr'.includes(l.tipo) ? nomeCat(l) : '', l.cartao ? '' : l.pago ? 'Sim' : 'Não', l.parc, l.obs])].map(r => r.map(q).join(';')).join('\r\n');
     try { await baixar.save({ filename: `minhas-financas-${M.hoje()}.csv`, data: csv }); aviso('Planilha pronta'); } catch (e) { if (e.code !== 'declined') aviso('Não deu para baixar por aqui. Tente pelo navegador do computador.'); }
   },
 };
@@ -523,6 +512,30 @@ document.addEventListener('input', e => { const t = e.target; if (t.dataset?.vis
 document.addEventListener('change', e => { const t = e.target; if (t.dataset?.vis) A.guardaVisual({ tema: 'meu', cor: document.querySelector('#v-cor').value, botao: document.querySelector('#v-botao').value, preto: document.querySelector('#v-preto').checked }); });
 document.addEventListener('focusin', e => { const t = e.target; if (t.dataset?.din !== undefined) { const v = t.value; t.select(); setTimeout(() => { if (t.value === v && document.activeElement === t) t.select(); }); } });
 dlg.addEventListener('change', e => { if (['origem', 'data', 'rep'].includes(e.target.name)) { if (e.target.name !== 'rep') { const s = dlg.querySelector('[name=fat]'); if (s) s.dataset.atual = ''; } ajustar(); } else if (e.target.name === 'fat') e.target.dataset.atual = e.target.value; });
+// deixa a imagem pequena e no formato do selo, completando as bordas com a cor do fundo dela
+async function encolhe(arq, W, H) {
+  const u = URL.createObjectURL(arq), i = new Image();
+  try {
+    i.src = u; await i.decode();
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), z = Math.min(1, 400 / Math.max(i.naturalWidth, i.naturalHeight)), w = Math.max(4, Math.round(i.naturalWidth * z)), h = Math.max(4, Math.round(i.naturalHeight * z));
+    c.width = w; c.height = h; x.drawImage(i, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, px = (a, b) => (b * w + a) * 4, f = px(1, 1), vazio = q => d[q + 3] < 24, perto = (q, o) => Math.abs(d[q] - d[o]) + Math.abs(d[q + 1] - d[o + 1]) + Math.abs(d[q + 2] - d[o + 2]) < 45, cantos = [f, px(w - 2, 1), px(1, h - 2), px(w - 2, h - 2)];
+    const limpo = cantos.every(vazio), liso = !limpo && cantos.every(q => d[q + 3] > 250 && perto(q, f));
+    // procura onde o desenho começa e termina, para tirar a sobra em volta
+    let x0 = 0, y0 = 0, x1 = w - 1, y1 = h - 1;
+    if (limpo || liso) { x0 = w; y0 = h; x1 = y1 = -1; for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { const q = px(a, b); if (limpo ? !vazio(q) : !perto(q, f)) { if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; } } if (x1 < x0 || y1 < y0) { x0 = y0 = 0; x1 = w - 1; y1 = h - 1; } }
+    const fundo = liso ? `rgb(${d[f]},${d[f + 1]},${d[f + 2]})` : '#fff', lw = x1 - x0 + 1, lh = y1 - y0 + 1, r = i.naturalWidth / w;
+    c.width = W; c.height = H; x.fillStyle = fundo; x.fillRect(0, 0, W, H);
+    const k = limpo || liso ? Math.min(W * .74 / lw, H * .7 / lh) : Math.max(W / w, H / h), a = lw * k, b = lh * k;
+    x.imageSmoothingQuality = 'high'; x.drawImage(i, x0 * r, y0 * (i.naturalHeight / h), lw * r, lh * (i.naturalHeight / h), (W - a) / 2, (H - b) / 2, a, b);
+    const png = c.toDataURL('image/png'); return png.length < 24000 ? png : c.toDataURL('image/jpeg', .85);
+  } finally { URL.revokeObjectURL(u); }
+}
+document.addEventListener('change', async e => {
+  const t = e.target, k = t.dataset?.logo; if (!k || !t.files[0]) return;
+  const id = t.dataset.id, q = k === 'cartoes';
+  try { const img = await encolhe(t.files[0], q ? 138 : 114, q ? 96 : 114); if (!IMG.test(img)) throw 0; await gravar([[k, id, { ...S[k].get(id), img }]], 'Imagem salva', true); } catch { aviso('Não consegui abrir essa imagem. Tente uma em PNG ou JPG.'); }
+});
 let arquivo = null, busca = 0;
 document.addEventListener('change', async e => { if (e.target.id !== 'c-arq' || !e.target.files[0]) return; arquivo = await e.target.files[0].text(); e.target.value = ''; abrir('confirma', { id: '', t: 'Trazer dados da cópia', p: 'Os itens da cópia entram neste aplicativo. Se algum item já existir aqui, fica o da cópia.', ops: [['trazer', 'Trazer dados']] }); });
 addEventListener('hashchange', () => { tela = rota(); if (dlg.open) fechar(); desenhar(); scrollTo(0, 0); });
