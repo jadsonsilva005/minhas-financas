@@ -24,7 +24,15 @@ const Motor = (() => {
   const faturaDe = (c, data) => { let m = data.slice(0, 7); while (data >= fechamento(c, m)) m = addMes(m, 1); return m; };
 
   // Lançamentos gravados + repetições previstas até a data "ate"
+  // guarda o resultado até os dados mudarem (S.v), porque o histórico pode ter milhares de itens
+  let memo = new Map(), memoV;
   function todos(S, ate) {
+    if (S.v === undefined) return calcula(S, ate);
+    if (memoV !== S.v) { memo = new Map(); memoV = S.v; }
+    if (!memo.has(ate)) memo.set(ate, calcula(S, ate));
+    return memo.get(ate);
+  }
+  function calcula(S, ate) {
     const r = [];
     for (const [id, l] of S.lancs) if (!l.excl) r.push({ id, ...l });
     for (const [fx, f] of S.fixos) {
@@ -53,7 +61,11 @@ const Motor = (() => {
     for (const l of S.lancs.values()) if (!l.excl && l.pago && (!ate || l.data <= ate)) s += efeito(l, id);
     return s;
   };
-  const saldos = (S, ate) => new Map([...S.contas.keys()].map(id => [id, saldoConta(S, id, ate)]));
+  const saldos = (S, ate) => {
+    const m = new Map([...S.contas].map(([id, c]) => [id, c.inicial || 0]));
+    for (const l of S.lancs.values()) if (!l.excl && l.pago && (!ate || l.data <= ate)) for (const c of l.tipo === 't' ? [l.conta, l.destino] : [l.conta]) if (m.has(c)) m.set(c, m.get(c) + efeito(l, c));
+    return m;
+  };
   const soma = xs => { let s = 0; for (const x of xs) s += x; return s; };
 
   // Faturas de um cartão: Map "aaaa-mm" -> {total, pago, itens, pags}
